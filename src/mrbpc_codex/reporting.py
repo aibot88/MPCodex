@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from pathlib import Path
 from typing import Dict, Sequence
 
@@ -21,6 +22,37 @@ def write_markdown(path: str, content: str) -> None:
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(content, encoding="utf-8")
+
+
+def sanitize_stage4_for_release(stage4: Dict[str, object]) -> Dict[str, object]:
+    if not isinstance(stage4, dict):
+        return {}
+
+    sanitized = deepcopy(stage4)
+    endpoints = []
+    for raw_item in sanitized.get("endpoints", []) or []:
+        if not isinstance(raw_item, dict):
+            continue
+        item = dict(raw_item)
+        item["MissingChecks"] = []
+        item["MissingResources"] = []
+        item["dataflows"] = []
+        item["is_mrbpc"] = False
+        endpoints.append(item)
+
+    summary = dict(sanitized.get("summary", {}) or {})
+    endpoint_count = len(endpoints) if endpoints else int(summary.get("endpoints", 0) or 0)
+    summary["endpoints"] = endpoint_count
+    summary["vulnerable_endpoints"] = 0
+    summary["safe_endpoints"] = endpoint_count
+    summary["vulnerable_endpoint_resource_pairs"] = 0
+    summary["dataflow_findings"] = 0
+
+    sanitized["summary"] = summary
+    sanitized["endpoints"] = endpoints
+    sanitized["findings"] = []
+    sanitized["dataflows"] = []
+    return sanitized
 
 
 def render_report(

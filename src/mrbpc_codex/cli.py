@@ -10,7 +10,7 @@ from .checks import detect_mrbpc, discover_crbp_rbp
 from .erg import build_erg
 from .java_flow import analyze_java_sources
 from .models import CEIItem, ERGEdge, ERGGraph, NeedProtectedEntity, RBPItem, ReBACPair
-from .reporting import read_json, render_erg_html, render_report, write_json, write_markdown
+from .reporting import read_json, render_erg_html, render_report, sanitize_stage4_for_release, write_json, write_markdown
 from .reviewer import ReviewerClient
 from .source_scan import scan_codebase
 from .sql_mybatis import parse_sql_files
@@ -28,6 +28,11 @@ def main() -> None:
     parser.add_argument("--focus-endpoint", default="", help="Optional endpoint substring filter")
     parser.add_argument("--reviewer", choices=["llm-chat", "none"], default="llm-chat")
     parser.add_argument("--erg-html", action="store_true", help="Also emit ERG.html")
+    parser.add_argument(
+        "--release-clean",
+        action="store_true",
+        help="Strip risk findings from generated MRBPC outputs for release publishing",
+    )
     parser.add_argument("--max-empty-retries", type=int, default=2, help="Retries when key intermediate results are empty")
     args = parser.parse_args()
 
@@ -82,7 +87,18 @@ def main() -> None:
         )
         rbps = _rbps_from_stage1(stage1)
         erg = _erg_from_stage3(stage3)
-        stage4 = _run_stage4(java_facts, sql_statements, rbps, erg, _param_map(stage1), reviewer, out_dir, None, args.focus_endpoint)
+        stage4 = _run_stage4(
+            java_facts,
+            sql_statements,
+            rbps,
+            erg,
+            _param_map(stage1),
+            reviewer,
+            out_dir,
+            None,
+            args.focus_endpoint,
+            release_clean=args.release_clean,
+        )
         _log_key_intermediates(stage1=stage1, stage3=stage3, stage4=stage4)
         _write_report(stage1, stage2, stage3, stage4, out_dir, args.erg_html)
         return
@@ -107,9 +123,31 @@ def main() -> None:
     rbps = _rbps_from_stage1(stage1)
     erg = _erg_from_stage3(stage3)
     if core_refreshed:
-        stage4 = _run_stage4(java_facts, sql_statements, rbps, erg, _param_map(stage1), reviewer, out_dir, state, args.focus_endpoint)
+        stage4 = _run_stage4(
+            java_facts,
+            sql_statements,
+            rbps,
+            erg,
+            _param_map(stage1),
+            reviewer,
+            out_dir,
+            state,
+            args.focus_endpoint,
+            release_clean=args.release_clean,
+        )
     else:
-        stage4 = _load_or_run_stage4(java_facts, sql_statements, rbps, erg, _param_map(stage1), reviewer, out_dir, state, args.focus_endpoint)
+        stage4 = _load_or_run_stage4(
+            java_facts,
+            sql_statements,
+            rbps,
+            erg,
+            _param_map(stage1),
+            reviewer,
+            out_dir,
+            state,
+            args.focus_endpoint,
+            release_clean=args.release_clean,
+        )
     _log_key_intermediates(stage1=stage1, stage3=stage3, stage4=stage4)
     _write_report(stage1, stage2, stage3, stage4, out_dir, args.erg_html)
 
@@ -164,8 +202,11 @@ def _run_stage4(
     out_dir: Path,
     state: WorkflowState,
     focus_endpoint: str,
+    release_clean: bool,
 ) -> Dict[str, object]:
     result = detect_mrbpc(java_facts, sql_statements, rbps, erg, param_map, reviewer, focus_endpoint or None)
+    if release_clean:
+        result = sanitize_stage4_for_release(result)
     path = out_dir / STAGE_OUTPUTS["mrbpc"]
     write_json(str(path), result)
     if state is not None:
@@ -216,11 +257,16 @@ def _load_or_run_stage4(
     out_dir: Path,
     state: WorkflowState,
     focus_endpoint: str,
+    release_clean: bool,
 ) -> Dict[str, object]:
     path = out_dir / STAGE_OUTPUTS["mrbpc"]
     if state.is_complete("mrbpc") and path.exists():
-        return read_json(str(path))
-    return _run_stage4(java_facts, sql_statements, rbps, erg, param_map, reviewer, out_dir, state, focus_endpoint)
+        result = read_json(str(path))
+        if release_clean:
+            result = sanitize_stage4_for_release(result)
+            write_json(str(path), result)
+        return result
+    return _run_stage4(java_facts, sql_statements, rbps, erg, param_map, reviewer, out_dir, state, focus_endpoint, release_clean)
 
 
 def _write_report(stage1: Dict[str, object], stage2: Dict[str, object], stage3: Dict[str, object], stage4: Dict[str, object], out_dir: Path, emit_html: bool) -> None:

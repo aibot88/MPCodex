@@ -4,7 +4,7 @@ set -euo pipefail
 usage() {
   cat <<'USAGE'
 Usage:
-  run_workflow.sh <workflow> --codebase /path/to/codebase --out-dir /path/to/output [--focus-endpoint x] [--reviewer llm-chat|none] [--erg-html] [--dry-run] [-- ...codex exec args]
+  run_workflow.sh <workflow> --codebase /path/to/codebase --out-dir /path/to/output [--focus-endpoint x] [--reviewer llm-chat|none] [--erg-html] [--release-clean] [--dry-run] [-- ...codex exec args]
 
 Workflows:
   rbp-discovery
@@ -27,6 +27,7 @@ FOCUS_ENDPOINT=""
 REVIEWER="llm-chat"
 ERG_HTML="false"
 DRY_RUN="false"
+RELEASE_CLEAN="false"
 EXTRA_ARGS=()
 
 while [[ $# -gt 0 ]]; do
@@ -49,6 +50,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --erg-html)
       ERG_HTML="true"
+      shift
+      ;;
+    --release-clean)
+      RELEASE_CLEAN="true"
       shift
       ;;
     --dry-run)
@@ -96,6 +101,7 @@ compose_prompt() {
   echo "- reviewer: ${REVIEWER}"
   echo "- focus_endpoint: ${FOCUS_ENDPOINT:-<none>}"
   echo "- erg_html: ${ERG_HTML}"
+  echo "- release_clean: ${RELEASE_CLEAN}"
 }
 
 if [[ "$DRY_RUN" == "true" ]]; then
