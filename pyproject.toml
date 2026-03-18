@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mrbpc-codex"
+version = "0.1.0"
+description = "Codex-orchestrated MRBPC detection for Java/Kotlin + MyBatis XML"
+readme = "README.md"
+requires-python = ">=3.9"
+authors = [
+  { name = "Codex" }
+]
+dependencies = [
+  "openai>=1.30.0",
+  "langsmith>=0.3.0",
+]
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.6.0"]
+
+tests = []
+
+[project.scripts]
+mrbpc-codex = "mrbpc_codex.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

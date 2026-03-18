@@ -1,0 +1,69 @@
+Metadata-Version: 2.4
+Name: mrbpc-codex
+Version: 0.1.0
+Summary: Codex-orchestrated MRBPC detection for Java/Kotlin + MyBatis XML
+Author: Codex
+Requires-Python: >=3.9
+Description-Content-Type: text/markdown
+Requires-Dist: openai>=1.30.0
+Requires-Dist: langsmith>=0.3.0
+Provides-Extra: mcp
+Requires-Dist: mcp>=1.6.0; extra == "mcp"
+Provides-Extra: tests
+
+# MRBPC x Codex
+
+最小可跑的 `Codex + Python core + llm-chat reviewer` 骨架，用于在 `Java/Kotlin + MyBatis XML + SQL` 代码库中做：
+
+- `CRBP -> RBP` 提取
+- `CEI` 对齐
+- `ERG` 构建
+- `MRBPC` 差分检测
+
+## 安装
+
+```bash
+python3 -m pip install -e .
+```
+
+## 项目专属 Reviewer / LangSmith
+
+```bash
+cp .env.local.example .env.local
+# 填写 MRBPC_LLM_* 和 LANGSMITH_API_KEY
+source scripts/load_project_env.sh
+```
+
+- `MRBPC_LLM_BASE_URL` / `MRBPC_LLM_API_KEY` / `MRBPC_LLM_MODEL` 用于 Python reviewer 和 `llm-chat` MCP server。
+- 配置 `LANGSMITH_API_KEY` 后，OpenAI-compatible 调用会自动通过 LangSmith tracing。
+- 未配置 LangSmith 时，reviewer 仍可调用模型，只是不上传 trace。
+
+## Python CLI
+
+```bash
+source scripts/load_project_env.sh
+python3 -m mrbpc_codex.cli full-pipeline \
+  --codebase /path/to/target \
+  --out-dir /path/to/output \
+  --reviewer llm-chat \
+  --erg-html
+```
+
+## Codex Workflow
+
+```bash
+source scripts/load_project_env.sh
+bash scripts/install_codex_fast.sh
+bash scripts/setup_mcp_llm_chat.sh
+bash scripts/run_workflow.sh full-pipeline --codebase /path/to/target --out-dir /path/to/output
+```
+
+## 输出
+
+- `01_crbp_rbp.json`
+- `02_cei.json`
+- `03_erg.json`
+- `04_mrbpc.json`
+- `MRBPC_REPORT.md`
+- `ERG.html`（可选）
+- `WORKFLOW_STATE.json`

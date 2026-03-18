@@ -1,0 +1,7 @@
+openai>=1.30.0
+langsmith>=0.3.0
+
+[mcp]
+mcp>=1.6.0
+
+[tests]
